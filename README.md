@@ -22,14 +22,22 @@ A world of finds. One destination. Ebooks, audiobooks and courses, plus an admin
 
 Email confirmation: Supabase's built-in email sender is limited to a few emails per hour. For launch, set up a custom SMTP sender (Authentication > Emails), or turn off "Confirm email" while testing.
 
-## Payments (set up in the admin)
-1. Run the new **PAYMENTS** section of `schema.sql` (or the whole file again; it is safe to re-run).
-2. Admin > Payments: set the checkout button label, and add manual methods (bank transfer, mobile money, PayPal address). Their instructions are shown to customers on the checkout page.
-3. Admin > Products > Edit: paste a payment link (Stripe, Paystack, Flutterwave, PayPal) in **Checkout link**, and the private download or course link in **Access link**. The access link is stored in a separate protected table and is only given to a customer whose order is marked paid.
-4. A customer taps Buy now, signs in, chooses how to pay, and an order is created. Manual payments arrive as "awaiting confirmation" with the customer's reference; online payments arrive as "pending".
-5. Admin > Orders: check the payment in your bank or Stripe/Paystack, then **Mark paid**. The item then shows an Open button in the customer's **My library**.
-Orders also record the affiliate referral code (`ref_code`). The affiliate dashboard does not read orders yet.
-Prices are shown in dollars.
+## Payments, Plus plan and reading (set up in the admin)
+1. **Run the whole `schema.sql` again** in the Supabase SQL Editor. It is safe to repeat and now also creates the Plus plan, reading progress and the two storage buckets (`covers` public, `books` private).
+2. **Admin > Payments**: paste your ONE Paystack payment link. Every product and the Plus plan use it. Set the currency symbol (for example the naira sign) shown across the store. Customers are told the exact amount to pay and what to write in the note, then enter their Paystack reference.
+3. **Admin > Orders**: check the payment in your Paystack dashboard, then **Mark paid**. Marking a Plus order paid starts or extends the customer's plan automatically.
+4. **Admin > Products**: title, subtitle, author, price (0 = free to read), cover picture (cropped to 600 x 800), the book PDF and audiobook file to read on the site, "Include in Plus", and a print edition only when "This book has a print edition" is ticked.
+5. **Plus plan** (Admin > Payments): price, length in days, and how many days before the end customers see a warning. Admin > Subscriptions lists subscribers, adds time or ends a plan.
+6. **Reading**: free books and Plus books (with an active plan) and purchased books open in the on-site reader (PDF) or audio player. The last page or minute is saved and reopened. Purchased books can also be downloaded. Access is enforced by the database, not just the page.
+7. **Colors**: Admin > Settings > "Use my own colors" sets the header, button and page background colors for the store.
+Notes: expiry warnings appear on the site (bar and My library). Emailed reminders and automatic Paystack confirmation need an Edge Function and an email service, which are not set up. Supabase's free plan limits each uploaded file to 50 MB.
+
+## Affiliate commissions (reviewed by hand)
+1. Run the whole `schema.sql` again (safe to repeat). It adds commission fields to orders and a private function for affiliates.
+2. A customer who arrives through an affiliate link (`?ref=CODE`, remembered for 30 days in that browser) places an order that carries the affiliate code.
+3. **Admin > Orders** shows which affiliate each order came from. Mark the order paid first.
+4. **Admin > Commissions** lists every referred sale with the affiliate, the rate (the affiliate's own rate if set, otherwise the department rate, otherwise the Plus plan rate) and the commission. Press **Approve** once you are sure the payment is real. It then appears on that affiliate's dashboard (Confirmed sales, Earnings, chart). Later press **Mark paid out** after you pay them; it moves to their Paid out total. **Reject** removes a sale (for example a refund or a self-purchase).
+5. Affiliates see only their own sales, with no customer details. Their own purchases are never counted.
 
 ## How the pages are linked
 - **Admin > store**: products, departments, banners and the store color are saved to the `site_data` table. The store reads them (first visit reloads once to apply changes).
@@ -41,10 +49,10 @@ Prices are shown in dollars.
 
 ## Not built yet (next jobs)
 - **Automatic payment confirmation.** Payments are confirmed by the admin by hand (Orders > Mark paid). To confirm automatically, add Stripe or Paystack webhooks (a Supabase Edge Function) that set the order to paid.
-- **Affiliate tracking**: the store saves `?ref=CODE` to `localStorage.tv_ref`. Record referrals and orders on the server, calculate commission, reverse it on refunds, and feed the affiliate dashboard (it shows zeros until then).
-- **Reader, audio player and a "My Library" page** with saved progress.
+- **Click counts** for affiliate links are not tracked. Commission calculation is automatic but approval is manual.
 - Translations of product text in French and Spanish.
 - Store announcement bar and store name (saved in admin Settings but not shown yet).
+- Emailed reminders for expiring Plus plans, and automatic payment confirmation with Paystack webhooks.
 - Deleting accounts permanently (the admin marks them rejected).
 
 ## Before launch
