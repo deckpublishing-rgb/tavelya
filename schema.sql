@@ -121,6 +121,97 @@ $$ select a.product_key, a.url from public.product_access a
    where exists(select 1 from public.orders o where o.user_id=auth.uid() and o.status='paid' and o.product_key=a.product_key) $$;
 grant execute on function public.my_downloads() to authenticated;
 
+-- ===== READING, PLUS PLAN, COVERS (added). Safe to run again. =====
+insert into storage.buckets(id,name,public) values('covers','covers',true) on conflict (id) do nothing;
+insert into storage.buckets(id,name,public) values('books','books',false) on conflict (id) do nothing;
+
+create table if not exists public.subscriptions(
+  user_id uuid primary key references auth.users on delete cascade,
+  started_at timestamptz default now(), expires_at timestamptz not null);
+create table if not exists public.reading_progress(
+  user_id uuid references auth.users on delete cascade, product_key text,
+  kind text check (kind in ('book','audio')), position numeric default 0, total numeric default 0,
+  updated_at timestamptz default now(), primary key(user_id,product_key,kind));
+alter table public.subscriptions enable row level security;
+alter table public.reading_progress enable row level security;
+
+drop policy if exists subs_read on public.subscriptions;
+create policy subs_read on public.subscriptions for select to authenticated using (user_id=auth.uid() or public.is_admin());
+drop policy if exists subs_admin on public.subscriptions;
+create policy subs_admin on public.subscriptions for all to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists prog_own on public.reading_progress;
+create policy prog_own on public.reading_progress for all to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid());
+grant select, insert, update, delete on public.subscriptions to authenticated;
+grant select, insert, update, delete on public.reading_progress to authenticated;
+
+-- Can this signed-in user read this product's file? Free, bought, in Plus with an active plan, or admin.
+create or replace function public.can_access_book(p_key text) returns boolean language plpgsql security definer stable set search_path=public as $$
+declare pr jsonb;
+begin
+  if public.is_admin() then return true; end if;
+  select e into pr from public.site_data s, jsonb_array_elements(s.value) e where s.key='products' and e->>'id'=p_key limit 1;
+  if pr is null then return false; end if;
+  if coalesce((pr->>'price')::numeric,1)=0 then return true; end if;
+  if exists(select 1 from public.orders where user_id=auth.uid() and product_key=p_key and status='paid') then return true; end if;
+  if coalesce((pr->>'plus')::boolean,false) and exists(select 1 from public.subscriptions where user_id=auth.uid() and expires_at>now()) then return true; end if;
+  return false;
+end $$;
+grant execute on function public.can_access_book(text) to authenticated;
+
+create or replace function public.my_entitlements() returns jsonb language sql security definer stable set search_path=public as $$
+  select jsonb_build_object(
+    'owned',(select coalesce(jsonb_agg(distinct product_key),'[]'::jsonb) from public.orders where user_id=auth.uid() and status='paid'),
+    'plus_until',(select expires_at from public.subscriptions where user_id=auth.uid())) $$;
+grant execute on function public.my_entitlements() to authenticated;
+
+-- When a Plus order is marked paid, start or extend the customer's plan.
+create or replace function public.on_order_paid() returns trigger language plpgsql security definer set search_path=public as $$
+declare d int;
+begin
+  if new.status='paid' and old.status is distinct from 'paid' and new.product_key='plus' and new.user_id is not null then
+    select coalesce((value->>'days')::int,30) into d from public.site_data where key='plus';
+    d:=coalesce(d,30);
+    insert into public.subscriptions(user_id,started_at,expires_at) values(new.user_id,now(),now()+make_interval(days=>d))
+    on conflict (user_id) do update set
+      started_at=case when public.subscriptions.expires_at<now() then now() else public.subscriptions.started_at end,
+      expires_at=greatest(public.subscriptions.expires_at,now())+make_interval(days=>d);
+  end if;
+  return new;
+end $$;
+drop trigger if exists orders_paid on public.orders;
+create trigger orders_paid after update on public.orders for each row execute function public.on_order_paid();
+
+-- Storage rules: anyone can see covers; only the admin uploads; book files are private and follow can_access_book.
+drop policy if exists covers_read on storage.objects;
+create policy covers_read on storage.objects for select using (bucket_id='covers');
+drop policy if exists files_admin_insert on storage.objects;
+create policy files_admin_insert on storage.objects for insert to authenticated with check (bucket_id in ('covers','books') and public.is_admin());
+drop policy if exists files_admin_update on storage.objects;
+create policy files_admin_update on storage.objects for update to authenticated using (bucket_id in ('covers','books') and public.is_admin());
+drop policy if exists files_admin_delete on storage.objects;
+create policy files_admin_delete on storage.objects for delete to authenticated using (bucket_id in ('covers','books') and public.is_admin());
+drop policy if exists books_read on storage.objects;
+create policy books_read on storage.objects for select to authenticated using (bucket_id='books' and public.can_access_book(split_part(name,'/',1)));
+
+-- ===== AFFILIATE COMMISSIONS (added). Safe to run again. =====
+alter table public.orders add column if not exists aff_status text not null default 'none';
+alter table public.orders add column if not exists aff_amount numeric not null default 0;
+do $$ begin
+  alter table public.orders add constraint orders_aff_status_chk check (aff_status in ('none','approved','rejected','paid'));
+exception when duplicate_object then null; end $$;
+-- Customers cannot set commission fields; only the admin does.
+drop policy if exists orders_insert on public.orders;
+create policy orders_insert on public.orders for insert to authenticated
+  with check (user_id=auth.uid() and status in ('pending','awaiting_confirmation') and aff_status='none' and aff_amount=0);
+-- An affiliate sees only their own referred, paid orders (no customer details).
+create or replace function public.my_commissions() returns table(created_at timestamptz, product_title text, amount numeric, aff_status text, aff_amount numeric)
+language sql security definer stable set search_path=public as
+$$ select o.created_at, o.product_title, o.amount, o.aff_status, o.aff_amount
+   from public.orders o join public.profiles p on p.code=o.ref_code
+   where p.id=auth.uid() and o.status='paid' and o.user_id is distinct from auth.uid()
+   order by o.created_at desc $$;
+grant execute on function public.my_commissions() to authenticated;
+
 -- STEP 2 (after you create your own account on the site): make yourself the admin.
 -- Replace the text in quotes with the email you signed up with, then run this line alone.
 -- update public.profiles set type='admin', status='approved' where email='YOUR_EMAIL_HERE';
