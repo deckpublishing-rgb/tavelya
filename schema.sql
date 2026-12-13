@@ -212,6 +212,19 @@ $$ select o.created_at, o.product_title, o.amount, o.aff_status, o.aff_amount
    order by o.created_at desc $$;
 grant execute on function public.my_commissions() to authenticated;
 
+-- ===== SERVER PERMISSIONS (needed by the Paystack functions). Safe to run again. =====
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant all on sequences to service_role;
+alter default privileges in schema public grant execute on functions to service_role;
+
+-- ===== CHARGE CURRENCY (added). Safe to run again. =====
+alter table public.orders add column if not exists charge_amount numeric;
+alter table public.orders add column if not exists charge_currency text;
+
 -- STEP 2 (after you create your own account on the site): make yourself the admin.
 -- Replace the text in quotes with the email you signed up with, then run this line alone.
 -- update public.profiles set type='admin', status='approved' where email='YOUR_EMAIL_HERE';
