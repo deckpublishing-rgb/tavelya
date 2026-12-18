@@ -16,7 +16,7 @@ POST  https://vhjxljwurnenqnlyauze.supabase.co/functions/v1/marketing-upload
 Make.com scenario "Tavelya Marketing - Receive Creative Image" (id 9276051)
         If-else: valid details? ──yes──> Supabase Storage "Upload a file" (bucket marketing-assets, overwrite off)
                 │                              ├─ ok    -> Webhook response 200 {upload_status:"uploaded", object_path, storage_key}
-                │                              └─ error -> Webhook response 502 {upload_status:"failed"}
+                │                              └─ error -> Webhook response 200 {upload_status:"failed"}
                 └──no──> Webhook response 422 {upload_status:"rejected"}
                                         ▼
         5. the function opens the public link to check it works, then answers
@@ -109,10 +109,15 @@ Scenario 9276051, team "Deck's space", existing Supabase Storage connection (id 
 2. If-else "Valid image": `bucket` = `marketing-assets`, `object_path` matches the server's path pattern, `mime_type` is jpeg/png/webp, `file_size` < 10,485,761, `request_id` is a UUID, `image` exists.
 3. Supabase Storage > Upload a file: bucket `marketing-assets`, name `{{1.object_path}}`, data `{{1.image.data}}`, upsert off.
 4. Webhook response 200 with `upload_status`, `request_id`, `bucket`, `object_path`, `storage_key`.
-5. Error handler on step 3: Webhook response 502 `{"upload_status":"failed"}`, then Ignore.
+5. Error handler on step 3: Webhook response `{"upload_status":"failed"}` with status 200 (Make's front end replaces 5xx replies with an HTML page, so the failure is carried in the body; the function turns it into a 502), then Ignore.
 6. Else branch: Webhook response 422 `{"upload_status":"rejected"}`.
 
 Optional hardening: in Make, turn on API key authentication for the webhook and put the same key in the `MAKE_WEBHOOK_API_KEY` secret.
 
 ## Tests
 `node --experimental-strip-types --test supabase/functions/marketing-upload/handler.test.ts` (or `deno test --allow-read supabase/functions/marketing-upload/`). Covers JPEG/PNG/WebP, unsupported and disguised files, 10 MB limit, missing/invalid/non-admin auth, duplicates, path traversal, Make down / misconfigured / rejecting, storage failure, secret-free errors, rate limit, CORS. Test images are in `test-fixtures/`.
+
+## Live test results (2026-12-18)
+Run with the real function code against the real Make scenario and Supabase bucket (campaign `pipeline-test`):
+JPEG, PNG and WebP uploaded (201), each public link opened with HTTP 200, the right type and the exact size; same filename twice gave two different objects; GIF disguised as PNG rejected (415); no token rejected (401); unknown Make webhook gave a clean 502; a malformed payload sent straight to Make was refused (422); a write to an existing path was refused by Supabase, the original stayed intact, and Make answered `upload_status: failed`.
+The test leaves 5 small test images under `marketing-assets/campaigns/2026/12/pipeline-test-*`; they can be deleted.
