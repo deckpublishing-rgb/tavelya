@@ -192,5 +192,29 @@ if(!p){await sb.auth.signOut();return gate('Signed in, but no profile exists for
 if(p.type!=='admin'||p.status!=='approved'){await sb.auth.signOut();return gate('This account is not an admin yet (type: '+p.type+', status: '+p.status+').')}await load();draw()}
 boot();
 </script>
+<script>
+/* Marketing images: uploads go to the "marketing-upload" Supabase Edge Function, which checks the admin
+   session, validates the image and stores it in the public "marketing-assets" bucket via Make.com.
+   No secret is used on this page: only the signed-in admin's own session token. */
+(()=>{const EP=TV_CONFIG.url+'/functions/v1/marketing-upload',MAXB=10*1024*1024,done=[];
+const PL=[['','Not set'],['instagram','Instagram post'],['instagram_carousel','Instagram carousel'],['instagram_story','Instagram Story'],['youtube_community','YouTube Community post']];
+NAV.splice(NAV.findIndex(n=>n[0]==='pay'),0,['mkt','Marketing images']);
+V.mkt=()=>head('Marketing images','Upload a JPEG, PNG or WebP image (up to 10 MB) for social posts. You get a public link that the marketing tools can use. Nothing is posted anywhere automatically.')+
+`<form id="mkf" class="card"><label>Image<input type="file" name="image" accept="image/jpeg,image/png,image/webp" required></label><div class="g2"><label>Campaign (optional)<input name="campaign" maxlength="60" placeholder="winter-sale"></label><label>Platform (optional)<select name="platform">${PL.map(p=>`<option value="${p[0]}">${p[1]}</option>`).join('')}</select></label><label>Content type (optional)<input name="content_type" maxlength="40" placeholder="promo"></label></div><label>Caption (optional)<textarea name="caption" rows="3" maxlength="2200"></textarea></label><progress id="mkp" max="100" value="0" style="width:100%;display:none"></progress><p id="mke" class="sub" role="alert" style="display:none;color:var(--bad)"></p><button class="btn p">Upload image</button></form>`+
+`<div class="card"><h3>Uploaded in this session</h3>${done.length?`<div class="tbw"><table><thead><tr><th></th><th>File</th><th>Public link</th><th></th></tr></thead><tbody>${done.map((r,i)=>`<tr><td><img src="${esc(r.public_url)}" alt="" style="height:48px;border-radius:6px"></td><td>${esc(r.original_filename)}<br><small>${esc(r.mime_type)} · ${(r.file_size/1024).toFixed(1)} KB${r.platform?' · '+esc(r.platform):''}</small></td><td style="word-break:break-all"><a href="${esc(r.public_url)}" target="_blank" rel="noopener">${esc(r.public_url)}</a></td><td><button class="btn" type="button" data-mkc="${i}">Copy link</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="sub">Nothing yet. Links are also kept in Supabase Storage under marketing-assets/campaigns.</p>'}</div>`;
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-mkc]');if(!b)return;const r=done[+b.dataset.mkc];try{await navigator.clipboard.writeText(r.public_url);toast('Link copied')}catch(x){prompt('Copy this link',r.public_url)}});
+document.addEventListener('submit',async ev=>{const f=ev.target;if(f.id!=='mkf')return;ev.preventDefault();const fd=new FormData(f),file=fd.get('image'),btn=f.querySelector('.btn.p'),pg=$('#mkp'),er=$('#mke'),bad=m=>{er.textContent=m;er.style.display='block';pg.style.display='none';btn.disabled=false;btn.textContent='Upload image'};
+er.style.display='none';if(!file||!file.size)return bad('Choose an image first.');if(!/^image\/(jpeg|png|webp)$/.test(file.type))return bad('Only JPEG, PNG and WebP images can be uploaded.');if(file.size>MAXB)return bad('This image is larger than 10 MB. Make it smaller first.');
+const{data:{session}}=await sb.auth.getSession();if(!session)return bad('Your session has ended. Sign in again.');
+btn.disabled=true;btn.textContent='Uploading...';pg.value=0;pg.style.display='block';fd.set('filename',file.name);
+const x=new XMLHttpRequest();x.open('POST',EP);x.setRequestHeader('Authorization','Bearer '+session.access_token);x.setRequestHeader('apikey',TV_CONFIG.key);
+x.upload.onprogress=p=>{if(p.lengthComputable)pg.value=Math.round(p.loaded/p.total*95)};
+x.onerror=()=>bad('Could not reach the upload service. Check your connection, or that the marketing-upload function is deployed.');
+x.onload=()=>{let r=null;try{r=JSON.parse(x.responseText)}catch(e){}
+if(x.status===201&&r&&r.upload_status==='uploaded'){pg.value=100;done.unshift(r);toast('Uploaded');draw();return}
+bad((r&&r.error&&r.error.message)||('Upload failed (HTTP '+x.status+').'+(x.status===404?' The marketing-upload function is not deployed yet.':'')))};
+x.send(fd)});
+if(typeof tab!=='undefined'&&$('#app aside'))draw()})();
+</script>
 </body>
 </html>

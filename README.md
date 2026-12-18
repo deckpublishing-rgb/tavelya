@@ -12,6 +12,9 @@ A world of finds. One destination. Ebooks, audiobooks and courses, plus an admin
 | `schema.sql` | Database tables, security rules and signup trigger. Run once in Supabase |
 | `terms.html`, `privacy.html`, `refund.html`, `cookies.html`, `affiliate-terms.html`, `about.html`, `faq.html`, `404.html` | Info and policy pages |
 | `assets/` | Logos and favicon |
+| `supabase/functions/marketing-upload/` | Edge Function for marketing image uploads (see `MARKETING-PIPELINE.md`) |
+| `vercel.json` | Points `/api/marketing/upload` at that function |
+| `.env.example` | Names of the secrets the function needs (placeholders only) |
 
 ## Set up (in this order)
 1. **Supabase > SQL Editor > New query**: paste all of `schema.sql` and run it.
@@ -38,6 +41,9 @@ Notes: expiry warnings appear on the site (bar and My library). Emailed reminder
 3. **Admin > Orders** shows which affiliate each order came from. Mark the order paid first.
 4. **Admin > Commissions** lists every referred sale with the affiliate, the rate (the affiliate's own rate if set, otherwise the department rate, otherwise the Plus plan rate) and the commission. Press **Approve** once you are sure the payment is real. It then appears on that affiliate's dashboard (Confirmed sales, Earnings, chart). Later press **Mark paid out** after you pay them; it moves to their Paid out total. **Reject** removes a sale (for example a refund or a self-purchase).
 5. Affiliates see only their own sales, with no customer details. Their own purchases are never counted.
+
+## Marketing images (for Instagram / YouTube posts)
+**Admin > Marketing images** uploads a JPEG, PNG or WebP (up to 10 MB) to the public `marketing-assets` bucket and gives back a public link. It goes through the Supabase Edge Function `marketing-upload` and the Make.com scenario "Tavelya Marketing - Receive Creative Image". Nothing is posted to social media. Setup, secrets, API and tests: see `MARKETING-PIPELINE.md`.
 
 ## How the pages are linked
 - **Admin > store**: products, departments, banners and the store color are saved to the `site_data` table. The store reads them (first visit reloads once to apply changes).

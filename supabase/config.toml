@@ -1,0 +1,7 @@
+# Supabase CLI settings for this repository's Edge Functions.
+project_id = "vhjxljwurnenqnlyauze"
+
+[functions.marketing-upload]
+# The function checks admin sessions and the upload token itself, so the gateway's JWT check is off
+# (the same setting the paystack-webhook function uses).
+verify_jwt = false

@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/marketing/upload",
+      "destination": "https://vhjxljwurnenqnlyauze.supabase.co/functions/v1/marketing-upload"
+    }
+  ]
+}
