@@ -243,17 +243,26 @@ section.row h3{font-size:18px}
 }
 </style>
 <style>
-:root{--bg:#eaeded;--sf:#fff;--ink:#0f1111;--mut:#565959;--ln:#d5d9d9;color-scheme:light}
-html[data-sample="a"]{--brand:#232f3e;--h2:#007185;--ac:#ff9900;--aci:#0f1111}
-html[data-sample="b"]{--brand:#232f3e;--h2:#007185;--ac:#ffd814;--aci:#0f1111}
-header{background:#131921;border-bottom:0}
+:root{--bg:#eef2f1;--sf:#fff;--ink:#0f1a17;--mut:#5b6b66;--ln:#d9e2df;color-scheme:light}
+html[data-sample="a"]{--brand:#0b1f4d;--h2:#1558d6;--ac:#ff8a00;--aci:#1a1000}
+html[data-sample="b"]{--brand:#0d3b2e;--h2:#0b7a5a;--ac:#34e3a0;--aci:#04261b}
+header{background:#06231c;border-bottom:0}
 .acts,.acts button{color:#fff}.acts button:hover{background:rgba(255,255,255,.14)}
-.acts select{background:#232f3e;color:#fff;border-color:#3a4553}
-.sf{background:#fff;border-color:var(--ac)}.sf select{background:#e6e6e6;color:#0f1111}.sf input{color:#0f1111}
+.acts select{background:#0d3b2e;color:#fff;border-color:#235a4a}
+.sf{background:#fff;border-color:var(--ac)}.sf select{background:#e9efed;color:#0f1a17}.sf input{color:#0f1a17}
 .logo .lt{display:none!important}.logo .lw{display:block!important}
-.card{box-shadow:0 1px 2px rgba(15,17,17,.08)}
-.card .buy{border:1px solid #fcd200;background:linear-gradient(#ffe45c,#ffd814 40%,#ffbf00)}
-.card[data-rank]::before{background:#e47911}
+.card{border-radius:14px;padding:12px;gap:5px;box-shadow:0 1px 2px rgba(10,40,30,.08);transition:transform .15s ease,box-shadow .15s ease}
+.card:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(10,40,30,.18)}
+.card .cv{margin:2px 4px 8px}.cv.hasimg{box-shadow:0 5px 16px rgba(0,0,0,.22);border-radius:8px}
+.card b{font-weight:700;font-size:14.5px}
+.card .m{font-size:13px;color:var(--mut)}
+.card .pr{font-size:19px;font-weight:800;margin-top:2px;letter-spacing:-.01em}
+.card .buy{border:0;background:var(--ac);color:var(--aci);transition:filter .15s}.card .buy:hover{filter:brightness(.92)}
+.card[data-rank]::before{background:#ff6a3d}
+.rail.car .card{flex:0 0 190px}
+.totop{display:block;background:#0f4a39;color:#fff;text-align:center;padding:14px;font-weight:700;font-size:14px;margin-top:40px;cursor:pointer}.totop:hover{background:#13604a}
+.totop+footer{margin-top:0!important}
+@media(max-width:700px){.card{padding:10px}.card .pr{font-size:17px}#rows .rail .card{flex:0 0 156px}}
 </style>
 </head>
 <body>
@@ -303,6 +312,7 @@ header{background:#131921;border-bottom:0}
 <div id="chkView" hidden></div>
 <div id="libView" hidden></div>
 <div id="rdView" hidden></div>
+<a class="totop" href="#" onclick="window.scrollTo({top:0,behavior:'smooth'});return false">Back to top</a>
 <footer><div class="in">
  <div class="fb"><img class="fl" src="assets/logo-white.png" alt="Tavelya"><p>A world of finds. One destination.</p><ul class="trust"><li>Secure payments with Paystack</li><li>Instant digital delivery</li><li>Read or download on any device</li></ul><p class="fine">Questions about an order? Visit our <a href="faq.html" style="display:inline;text-decoration:underline">FAQ</a>.</p></div>
  <div><h5>Shop</h5><span id="fshop" style="display:contents"></span></div>
