@@ -254,7 +254,11 @@ if(id){const it=DB[k].find(x=>x.id===id);if(k==='depts'){DB.products.forEach(p=>
 if(!(await sv(k))){if(!id)DB[k]=DB[k].filter(x=>x.id!==pid);return bad('Not saved to Supabase: '+sv.err)}
 if(k==='products'){const{data}=await sb.from('site_data').select('value').eq('key','products').maybeSingle(),s2=((data&&data.value)||[]).find(x=>x.id===pid);if(!s2||(o.cover&&s2.cover!==o.cover)||(o.bookfile&&s2.bookfile!==o.bookfile)||(o.audiofile&&s2.audiofile!==o.audiofile))return bad('Supabase did not keep your changes. Open Settings and press "Check my setup".')}
 $('#md').close();toast('Saved to Supabase');draw()}
-else if(f.id==='lf'){const{error}=await sb.auth.signInWithPassword({email:fd.get('e'),password:fd.get('p')});if(error)return gate(error.message);boot()}
+else if(f.id==='lf'){const LK='tv_adm_fail',WIN=15*60e3;let fl={n:0,t:0};try{fl=JSON.parse(localStorage.getItem(LK)||'{"n":0,"t":0}')}catch(x){}
+if(fl.n>=5&&Date.now()-fl.t<WIN)return gate('Too many wrong attempts. Please wait '+Math.ceil((WIN-(Date.now()-fl.t))/60e3)+' minutes and try again.');
+const{error}=await sb.auth.signInWithPassword({email:fd.get('e'),password:fd.get('p')});
+if(error){fl.n=(Date.now()-fl.t>WIN?0:fl.n)+1;fl.t=Date.now();try{localStorage.setItem(LK,JSON.stringify(fl))}catch(x){}return gate(/invalid|credentials/i.test(error.message)?'Wrong email or password.':error.message)}
+try{localStorage.removeItem(LK);sessionStorage.setItem('tv_act_adm',String(Date.now()));sessionStorage.setItem('tv_act_adm_t0',String(Date.now()))}catch(x){}boot()}
 else if(f.id==='payf'){{const c2=String(fd.get('code')||'').trim().toUpperCase(),r2=parseFloat(fd.get('rate'))||1;if(c2==='USD'&&r2!==1)return toast('USD needs an exchange rate of 1. To charge naira, set the currency code to NGN.')}const p=DB.pay;p.auto=fd.has('auto');p.code=String(fd.get('code')||'').trim().toUpperCase();p.rate=parseFloat(fd.get('rate'))||1;p.csym=String(fd.get('csym')||'').trim();p.link=String(fd.get('link')).trim();p.label=String(fd.get('label')).trim();p.cur=String(fd.get('cur')).trim()||'$';p.note=String(fd.get('note')).trim();sv('pay').then(ok=>{toast(ok?'Saved to Supabase':'Not saved: '+sv.err);if(ok)draw()})}
 else if(f.id==='plusf'){const c=DB.plus;c.on=fd.has('on');c.name=String(fd.get('name')).trim()||'Tavelya Plus';c.price=parseFloat(fd.get('price'))||0;c.days=parseInt(fd.get('days'))||30;c.notice=parseInt(fd.get('notice'))||5;c.rate=parseFloat(fd.get('rate'))||30;c.desc=String(fd.get('desc')).trim();sv('plus').then(ok=>toast(ok?'Saved to Supabase':'Not saved: '+sv.err))}
 else if(f.id==='pixf'){const s=DB.set,rx={meta:/^\d{8,20}$/,tiktok:/^[A-Za-z0-9]{10,30}$/,snap:/^[A-Za-z0-9-]{8,60}$/,ga:/^(G|AW|GT)-[A-Za-z0-9]{4,20}$/},nm={meta:'Meta',tiktok:'TikTok',snap:'Snapchat',ga:'Google'},o={};for(const k in rx){const v=String(fd.get(k)||'').trim();if(v&&!rx[k].test(v))return toast(nm[k]+' ID does not look right. Paste only the ID, not the whole code.');o[k]=v}s.pix=o;sv('set').then(ok=>toast(ok?'Pixels saved. They go live on the store shortly.':'Not saved: '+sv.err))}
@@ -268,11 +272,29 @@ DB.reviews=(rv.data||[]).map(r=>({id:r.id,product:r.product||r.product_id,s:r.ra
 DB.msgs=(ms.data||[]).map(m=>{const u=DB.users.find(x=>x.id===m.to_user);return{id:m.id,to:u?u.name:'All affiliates',t:m.body,d:new Date(m.created_at).toLocaleDateString()}});
 DB.orders=od.data||[];DB.subs=sbs.data||[];(pa.data||[]).forEach(x=>{const p=DB.products.find(y=>y.id===x.product_key);if(p)p.access=x.url});
 for(const k of['users','reviews','msgs','products','depts','banners','orders','paymethods'])snap[k]=Object.fromEntries(DB[k].map(x=>[x.id,{...x}]))}
-async function boot(){if(!window.supabase||!window.TV_CONFIG)return gate('Could not load the database library. Check your internet connection.');sb=sb||supabase.createClient(TV_CONFIG.url,TV_CONFIG.key);const{data:{session}}=await sb.auth.getSession();if(!session)return gate();const{data:p,error:pe}=await sb.from('profiles').select('type,status').eq('id',session.user.id).maybeSingle();
+async function boot(){if(!window.supabase||!window.TV_CONFIG)return gate('Could not load the database library. Check your internet connection.');sb=sb||supabase.createClient(TV_CONFIG.url,TV_CONFIG.key,{auth:{storage:window.sessionStorage,storageKey:'tv-admin-auth',persistSession:true,autoRefreshToken:true}});const{data:{session}}=await sb.auth.getSession();if(!session)return gate();const{data:p,error:pe}=await sb.from('profiles').select('type,status').eq('id',session.user.id).maybeSingle();
 if(pe){await sb.auth.signOut();return gate('Could not read your profile: '+pe.message)}
 if(!p){await sb.auth.signOut();return gate('Signed in, but no profile exists for this account yet. Run the admin SQL with this account email.')}
 if(p.type!=='admin'||p.status!=='approved'){await sb.auth.signOut();return gate('This account is not an admin yet (type: '+p.type+', status: '+p.status+').')}await load();draw()}
 boot();
 </script>
+<script>
+/* Session safety: signs the user out after a period of no activity (and after a maximum session age when set). */
+function tvIdle(o){var S=o.storage,K=o.key,now=function(){return Date.now()},last=function(){return +S.getItem(K)||0},t=0,W=null;
+var touch=function(){try{S.setItem(K,String(now()))}catch(e){}},bump=function(){var n=now();if(n-t>2000){t=n;touch()}};
+['pointerdown','keydown','scroll','touchstart','wheel','mousemove'].forEach(function(e){addEventListener(e,bump,{passive:true,capture:true})});
+function hideW(){if(W){W.remove();W=null}}
+function showW(left){if(!W){W=document.createElement('div');W.setAttribute('role','alertdialog');W.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;background:#06231c;color:#fff;padding:14px 18px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.4);font:600 14px/1.4 system-ui,sans-serif;display:flex;gap:14px;align-items:center;max-width:92vw';W.innerHTML='<span></span><button style="background:#34e3a0;color:#04261b;border:0;border-radius:99px;padding:9px 16px;font-weight:800;cursor:pointer;white-space:nowrap">Stay signed in</button>';W.querySelector('button').onclick=function(){touch();hideW()};document.body.appendChild(W)}W.firstChild.textContent='For your security you will be signed out in '+Math.max(0,Math.ceil(left/1000))+' seconds.'}
+async function kill(){hideW();try{sessionStorage.setItem('tv_idle_msg','1')}catch(e){}try{S.removeItem(K);S.removeItem(K+'_t0')}catch(e){}try{await o.out()}catch(e){}location.reload()}
+async function tick(){var has=false;try{has=await o.has()}catch(e){}if(!has){hideW();try{S.removeItem(K+'_t0')}catch(e){}return}
+if(o.max){var t0=+S.getItem(K+'_t0');if(!t0)S.setItem(K+'_t0',String(now()));else if(now()-t0>o.max)return kill()}
+if(o.playing&&o.playing()){touch();return}
+var idle=now()-last();if(idle>=o.limit)return kill();if(idle>=o.limit-o.warn)showW(o.limit-idle);else hideW()}
+setInterval(tick,5000);document.addEventListener('visibilitychange',function(){if(!document.hidden)tick()});
+try{if(sessionStorage.getItem('tv_idle_msg')){sessionStorage.removeItem('tv_idle_msg');var m=document.createElement('div');m.setAttribute('role','status');m.style.cssText='position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:99999;background:#fff;color:#0f1a17;border:2px solid #34e3a0;padding:12px 18px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);font:700 14px/1.4 system-ui,sans-serif;max-width:92vw;text-align:center';m.textContent='You were signed out because you were inactive. Please sign in again.';document.body.appendChild(m);setTimeout(function(){m.remove()},9000)}}catch(e){}
+if(/access_token|type=(recovery|signup|magiclink|invite)|[?&]code=/.test(location.hash+location.search))touch();
+tick()}
+</script>
+<script>tvIdle({key:'tv_act_adm',storage:sessionStorage,limit:10*60e3,warn:60e3,max:8*3600e3,has:async function(){if(typeof sb==='undefined'||!sb)return false;var r=await sb.auth.getSession();return !!(r.data&&r.data.session)},out:function(){return sb.auth.signOut()}});</script>
 </body>
 </html>

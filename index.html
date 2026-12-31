@@ -676,5 +676,23 @@ q('#lib').onclick=()=>{location.hash='library'};
 plusUI();route();})();
 document.addEventListener('click',e=>{const b=e.target.closest('[data-nw]');if(!b)return;const d=b.dataset.nw;document.querySelectorAll('.nwt').forEach(x=>x.setAttribute('aria-pressed',x===b));{const rl=document.querySelector('#nwRail');rl.innerHTML=window._nw(d).map(card).join('');rl.scrollLeft=0;if(rl._u)rl._u()}document.querySelector('#nwAll').href='#search?q=&d='+encodeURIComponent(d)+'&s=new'});
 </script>
+<script>
+/* Session safety: signs the user out after a period of no activity (and after a maximum session age when set). */
+function tvIdle(o){var S=o.storage,K=o.key,now=function(){return Date.now()},last=function(){return +S.getItem(K)||0},t=0,W=null;
+var touch=function(){try{S.setItem(K,String(now()))}catch(e){}},bump=function(){var n=now();if(n-t>2000){t=n;touch()}};
+['pointerdown','keydown','scroll','touchstart','wheel','mousemove'].forEach(function(e){addEventListener(e,bump,{passive:true,capture:true})});
+function hideW(){if(W){W.remove();W=null}}
+function showW(left){if(!W){W=document.createElement('div');W.setAttribute('role','alertdialog');W.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;background:#06231c;color:#fff;padding:14px 18px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.4);font:600 14px/1.4 system-ui,sans-serif;display:flex;gap:14px;align-items:center;max-width:92vw';W.innerHTML='<span></span><button style="background:#34e3a0;color:#04261b;border:0;border-radius:99px;padding:9px 16px;font-weight:800;cursor:pointer;white-space:nowrap">Stay signed in</button>';W.querySelector('button').onclick=function(){touch();hideW()};document.body.appendChild(W)}W.firstChild.textContent='For your security you will be signed out in '+Math.max(0,Math.ceil(left/1000))+' seconds.'}
+async function kill(){hideW();try{sessionStorage.setItem('tv_idle_msg','1')}catch(e){}try{S.removeItem(K);S.removeItem(K+'_t0')}catch(e){}try{await o.out()}catch(e){}location.reload()}
+async function tick(){var has=false;try{has=await o.has()}catch(e){}if(!has){hideW();try{S.removeItem(K+'_t0')}catch(e){}return}
+if(o.max){var t0=+S.getItem(K+'_t0');if(!t0)S.setItem(K+'_t0',String(now()));else if(now()-t0>o.max)return kill()}
+if(o.playing&&o.playing()){touch();return}
+var idle=now()-last();if(idle>=o.limit)return kill();if(idle>=o.limit-o.warn)showW(o.limit-idle);else hideW()}
+setInterval(tick,5000);document.addEventListener('visibilitychange',function(){if(!document.hidden)tick()});
+try{if(sessionStorage.getItem('tv_idle_msg')){sessionStorage.removeItem('tv_idle_msg');var m=document.createElement('div');m.setAttribute('role','status');m.style.cssText='position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:99999;background:#fff;color:#0f1a17;border:2px solid #34e3a0;padding:12px 18px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);font:700 14px/1.4 system-ui,sans-serif;max-width:92vw;text-align:center';m.textContent='You were signed out because you were inactive. Please sign in again.';document.body.appendChild(m);setTimeout(function(){m.remove()},9000)}}catch(e){}
+if(/access_token|type=(recovery|signup|magiclink|invite)|[?&]code=/.test(location.hash+location.search))touch();
+tick()}
+</script>
+<script>tvIdle({key:'tv_act',storage:localStorage,limit:30*60e3,warn:60e3,has:async function(){if(typeof sb==='undefined'||!sb)return false;var r=await sb.auth.getSession();return !!(r.data&&r.data.session)},out:function(){return sb.auth.signOut()},playing:function(){return [].some.call(document.querySelectorAll('audio,video'),function(a){return !a.paused&&!a.ended})}});</script>
 </body>
 </html>
