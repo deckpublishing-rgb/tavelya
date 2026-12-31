@@ -228,3 +228,21 @@ alter table public.orders add column if not exists charge_currency text;
 -- STEP 2 (after you create your own account on the site): make yourself the admin.
 -- Replace the text in quotes with the email you signed up with, then run this line alone.
 -- update public.profiles set type='admin', status='approved' where email='YOUR_EMAIL_HERE';
+-- Tavelya update: pay without an account, link purchases to an account by email. Safe to run again.
+alter table public.orders add column if not exists guest_email text;
+create index if not exists orders_guest_email_idx on public.orders (lower(guest_email)) where user_id is null;
+
+-- When a customer signs in (with a confirmed email), purchases made earlier as a guest with that same email join their library.
+create or replace function public.claim_my_orders() returns int
+language plpgsql security definer set search_path=public,auth as $$
+declare n int; em text; ok boolean;
+begin
+  if auth.uid() is null then return 0; end if;
+  select lower(email), (email_confirmed_at is not null) into em, ok from auth.users where id=auth.uid();
+  if em is null or not coalesce(ok,false) then return 0; end if;
+  update public.orders set user_id=auth.uid()
+   where user_id is null and guest_email is not null and lower(guest_email)=em and status in ('pending','paid');
+  get diagnostics n = row_count;
+  return n;
+end $$;
+grant execute on function public.claim_my_orders() to authenticated;
