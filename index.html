@@ -217,6 +217,7 @@ body.inres main{display:none}
 .cv>i{font-size:11px!important;padding:2px 8px!important;background:rgba(10,16,32,.72)!important;color:#fff!important;border-radius:99px!important;backdrop-filter:blur(2px)}
 .pact{position:sticky;bottom:0;background:var(--sf);padding:12px 0 8px;margin:8px 0 0;border-top:1px solid var(--ln);z-index:3}
 @media(max-width:600px){#rows .rail{scrollbar-width:none}#rows .rail::-webkit-scrollbar{display:none}}
+.nwtabs{display:flex;gap:8px;margin:0 0 12px;flex-wrap:wrap}.nwt[aria-pressed=true]{background:var(--ac);color:var(--aci);border-color:var(--ac)}
 .seeall{font-size:14px;font-weight:700;color:var(--ac);text-decoration:none}.seeall:hover{text-decoration:underline}
 .card2 .go,.pv .go{white-space:nowrap}
 @media(max-width:600px){
@@ -252,7 +253,7 @@ section.row h3{font-size:18px}
  </div>
  <nav class="dp"><div class="in">
   <button id="allb" aria-expanded="false">☰ All departments</button>
-  <a href="#search?q=&d=All&s=new">New releases</a><a href="#best">Best sellers</a><a href="#checkout?plus=1" id="plusNav" hidden>Plus</a><span id="navd" style="display:contents"></span><a href="affiliate.html">Affiliates: earn 30%</a>
+  <a href="#search?q=&d=All&s=new" data-newl>New releases</a><a href="#best">Best sellers</a><a href="#checkout?plus=1" id="plusNav" hidden>Plus</a><span id="navd" style="display:contents"></span><a href="affiliate.html">Affiliates: earn 30%</a>
   
  </div><div id="mega"></div></nav>
 </header>
@@ -308,7 +309,7 @@ let n=0;
 const card=p=>`<article class="card" data-t="${esc(p[0])}" tabindex="0" style="cursor:pointer"><div class="cv${p[12]?' hasimg':''}" style="--h:${p[4]};aspect-ratio:${rt(p)}"><i>${p[1]==="Audiobooks"?"Audio":p[1]==="Courses"?"Course":p[1]==="Gadgets"?"Gadget":"Ebook"}</i>${p[12]?`<img src="${esc(p[12])}" alt="" loading="lazy"${p[20]?' style="object-fit:fill"':''}${p[20]?'':' onload="tvFit(this)"'}>`:`<span>${esc(p[0])}</span>`}${p[13]&&p[2]>0&&plusOn()?'<em class="pl">Plus</em>':''}</div><b>${esc(p[0])}</b><span class="m">${esc(p[11]?'by '+p[11]:p[1])}</span><span class="pr">${p[18]&&!(p[2]>0)?'&nbsp;':money(p[2])}</span>${act(p,P.indexOf(p))}</article>`;
 const slug=d=>d==='Audiobooks'?'audio':d.toLowerCase().replace(/[^a-z0-9]+/g,'-');
 const dl=d=>'#search?q=&d='+encodeURIComponent(d)+'&s=rel';
-function rr(){const NW=[...P].sort((a,b)=>((b[21]||0)-(a[21]||0))||((b[22]||0)-(a[22]||0))).slice(0,8);$('#rows').innerHTML=(NW.length?'<section class=row id=newRow><div><h3>New releases</h3><a href="#search?q=&d=All&s=new">See all</a></div><div class=rail>'+NW.map(card).join('')+'</div></section>':'')+(P.length?'<section class=row><div><h3>Picks for this season</h3></div><div class=rail>'+[...P].sort((a,b)=>b[5]-a[5]).slice(0,6).map(card).join('')+'</div></section>':'')+D.slice(1).map(d=>{const L=P.filter(p=>p[1]===d).sort((a,b)=>b[5]-a[5]);return L.length?`<section class=row><div><h3>Top in ${esc(d)}</h3>${L.length>12?`<a class=seeall href="${dl(d)}">See all ${L.length}</a>`:''}</div><div class=rail id=${slug(d)}>${L.slice(0,12).map(card).join('')}</div></section>`:''}).join('');$('#dep').innerHTML=D.map(d=>`<option>${esc(d)}</option>`).join('');const dls=D.slice(1).map(d=>`<a href="${dl(d)}">${esc(d)}</a>`).join('');$('#mega').innerHTML='<b>Shop by department</b><a href="#search?q=&d=All&s=rel">All products</a><a href="#search?q=&d=All&s=new">New releases</a><a href="#best">Best sellers</a>'+dls;$('#navd').innerHTML=dls;$('#fshop').innerHTML=dls}rr();
+function rr(){const NWS=(d)=>[...P].filter(p=>p[1]===d).sort((a,b)=>((b[21]||0)-(a[21]||0))||((b[22]||0)-(a[22]||0))).slice(0,8),ND=D.slice(1).filter(d=>P.some(p=>p[1]===d)),nd0=ND[0]||'All';window._nw=NWS;const pk=P.filter(p=>p[1]===nd0).sort((a,b)=>b[5]-a[5]).slice(0,6);$('#rows').innerHTML=(ND.length?'<section class=row id=newRow><div><h3>New releases</h3><a class=seeall id=nwAll href="#search?q=&d='+encodeURIComponent(nd0)+'&s=new">See all</a></div>'+(ND.length>1?'<div class=nwtabs>'+ND.map((d,i)=>`<button class="pill nwt" data-nw="${esc(d)}" aria-pressed="${i===0}">${esc(d)}</button>`).join('')+'</div>':'')+'<div class=rail id=nwRail>'+NWS(nd0).map(card).join('')+'</div></section>':'')+(pk.length?'<section class=row><div><h3>Picks for this season</h3></div><div class=rail>'+pk.map(card).join('')+'</div></section>':'')+D.slice(1).map(d=>{const L=P.filter(p=>p[1]===d).sort((a,b)=>b[5]-a[5]);return L.length?`<section class=row><div><h3>Top in ${esc(d)}</h3>${L.length>12?`<a class=seeall href="${dl(d)}">See all ${L.length}</a>`:''}</div><div class=rail id=${slug(d)}>${L.slice(0,12).map(card).join('')}</div></section>`:''}).join('');document.querySelectorAll('[data-newl]').forEach(a=>a.href='#search?q=&d='+encodeURIComponent(nd0)+'&s=new');$('#dep').innerHTML=D.map(d=>`<option>${esc(d)}</option>`).join('');const dls=D.slice(1).map(d=>`<a href="${dl(d)}">${esc(d)}</a>`).join('');$('#mega').innerHTML='<b>Shop by department</b><a href="#search?q=&d=All&s=rel">All products</a><a href="#search?q=&d=All&s=new" data-newl>New releases</a><a href="#best">Best sellers</a>'+dls;$('#navd').innerHTML=dls;$('#fshop').innerHTML=dls}rr();
 $("#dep").innerHTML=D.map(d=>`<option>${d==="All"?"All":d}</option>`).join("");
 document.addEventListener("click",e=>{if(e.target.matches("[data-add]")){$("#cartN").textContent=++n;e.target.textContent="Added ✓";setTimeout(()=>e.target.textContent="Add to cart",1200)}});
 
@@ -523,6 +524,7 @@ if(sb){const sh=s=>{q('#lib').hidden=!s;if(!s){ENT.ok=false;ENT.owned=new Set();
 q('#lib').onclick=()=>{location.hash='library'};
 (()=>{const sp=new URLSearchParams(location.search),r=sp.get('reference')||sp.get('trxref');if(r)history.replaceState(null,'',location.pathname+'#paid?ref='+encodeURIComponent(r))})();
 plusUI();route();})();
+document.addEventListener('click',e=>{const b=e.target.closest('[data-nw]');if(!b)return;const d=b.dataset.nw;document.querySelectorAll('.nwt').forEach(x=>x.setAttribute('aria-pressed',x===b));document.querySelector('#nwRail').innerHTML=window._nw(d).map(card).join('');document.querySelector('#nwAll').href='#search?q=&d='+encodeURIComponent(d)+'&s=new'});
 </script>
 </body>
 </html>
