@@ -213,6 +213,22 @@ body.inres main{display:none}
 .chips2{display:flex;gap:6px;overflow-x:auto;margin:14px 0}.chips2 .ch{border:1px solid var(--ln);background:var(--sf);color:var(--ink);border-radius:99px;padding:7px 14px;cursor:pointer;font-weight:700;white-space:nowrap}.chips2 .ch.on{background:var(--brand);color:#fff;border-color:var(--brand)}
 #resView .none{background:var(--sf);border:1px solid var(--ln);border-radius:14px;padding:22px;margin:10px 0 24px}#resView .none h2{margin:0 0 6px}
 </style>
+<style>
+.seeall{font-size:14px;font-weight:700;color:var(--ac);text-decoration:none}.seeall:hover{text-decoration:underline}
+.card2 .go,.pv .go{white-space:nowrap}
+@media(max-width:600px){
+.hd{grid-template-columns:auto 1fr;gap:8px;padding:8px 10px}
+.acts{grid-column:2;justify-self:end;gap:0}
+.acts button{padding:8px 6px;font-size:14px}
+#lang{max-width:62px;padding:6px 2px}
+.logo img{height:26px!important}
+.sf select{max-width:88px;font-size:13px;padding:0 4px}
+.sf button{padding:0 12px}
+.rail{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+section.row h3{font-size:18px}
+#plusBand .card2.row{flex-wrap:wrap}#plusBand .card2.row .go{width:100%;text-align:center}
+}
+</style>
 </head>
 <body>
 <div class="prev"><span>Design preview:</span><button id="sa" aria-pressed="true">Sample A · Navy &amp; Orange</button><button id="sb" aria-pressed="false">Sample B · Green &amp; Gold</button></div>
@@ -288,7 +304,7 @@ let n=0;
 const card=p=>`<article class="card" data-t="${esc(p[0])}" tabindex="0" style="cursor:pointer"><div class="cv${p[12]?' hasimg':''}" style="--h:${p[4]};aspect-ratio:${rt(p)}"><i>${p[1]==="Audiobooks"?"Audio":p[1]==="Courses"?"Course":p[1]==="Gadgets"?"Gadget":"Ebook"}</i>${p[12]?`<img src="${esc(p[12])}" alt="" loading="lazy"${p[20]?' style="object-fit:fill"':''}${p[20]?'':' onload="tvFit(this)"'}>`:`<span>${esc(p[0])}</span>`}${p[13]&&p[2]>0&&plusOn()?'<em class="pl">Plus</em>':''}</div><b>${esc(p[0])}</b><span class="m">${esc(p[11]?'by '+p[11]:p[1])}</span><span class="pr">${p[18]&&!(p[2]>0)?'&nbsp;':money(p[2])}</span>${act(p,P.indexOf(p))}</article>`;
 const slug=d=>d==='Audiobooks'?'audio':d.toLowerCase().replace(/[^a-z0-9]+/g,'-');
 const dl=d=>'#search?q=&d='+encodeURIComponent(d)+'&s=rel';
-function rr(){const NW=[...P].sort((a,b)=>((b[21]||0)-(a[21]||0))||((b[22]||0)-(a[22]||0))).slice(0,8);$('#rows').innerHTML=(NW.length?'<section class=row id=newRow><div><h3>New releases</h3><a href="#search?q=&d=All&s=new">See all</a></div><div class=rail>'+NW.map(card).join('')+'</div></section>':'')+(P.length?'<section class=row><div><h3>Picks for this season</h3></div><div class=rail>'+[...P].sort((a,b)=>b[5]-a[5]).slice(0,6).map(card).join('')+'</div></section>':'')+D.slice(1).map(d=>`<section class=row><div><h3>Top in ${esc(d)}</h3></div><div class=rail id=${slug(d)}>${P.filter(p=>p[1]===d).sort((a,b)=>b[5]-a[5]).map(card).join('')||'<p>Nothing here yet.</p>'}</div></section>`).join('');$('#dep').innerHTML=D.map(d=>`<option>${esc(d)}</option>`).join('');const dls=D.slice(1).map(d=>`<a href="${dl(d)}">${esc(d)}</a>`).join('');$('#mega').innerHTML='<b>Shop by department</b><a href="#search?q=&d=All&s=rel">All products</a><a href="#search?q=&d=All&s=new">New releases</a><a href="#best">Best sellers</a>'+dls;$('#navd').innerHTML=dls;$('#fshop').innerHTML=dls}rr();
+function rr(){const NW=[...P].sort((a,b)=>((b[21]||0)-(a[21]||0))||((b[22]||0)-(a[22]||0))).slice(0,8);$('#rows').innerHTML=(NW.length?'<section class=row id=newRow><div><h3>New releases</h3><a href="#search?q=&d=All&s=new">See all</a></div><div class=rail>'+NW.map(card).join('')+'</div></section>':'')+(P.length?'<section class=row><div><h3>Picks for this season</h3></div><div class=rail>'+[...P].sort((a,b)=>b[5]-a[5]).slice(0,6).map(card).join('')+'</div></section>':'')+D.slice(1).map(d=>{const L=P.filter(p=>p[1]===d).sort((a,b)=>b[5]-a[5]);return L.length?`<section class=row><div><h3>Top in ${esc(d)}</h3>${L.length>12?`<a class=seeall href="${dl(d)}">See all ${L.length}</a>`:''}</div><div class=rail id=${slug(d)}>${L.slice(0,12).map(card).join('')}</div></section>`:''}).join('');$('#dep').innerHTML=D.map(d=>`<option>${esc(d)}</option>`).join('');const dls=D.slice(1).map(d=>`<a href="${dl(d)}">${esc(d)}</a>`).join('');$('#mega').innerHTML='<b>Shop by department</b><a href="#search?q=&d=All&s=rel">All products</a><a href="#search?q=&d=All&s=new">New releases</a><a href="#best">Best sellers</a>'+dls;$('#navd').innerHTML=dls;$('#fshop').innerHTML=dls}rr();
 $("#dep").innerHTML=D.map(d=>`<option>${d==="All"?"All":d}</option>`).join("");
 document.addEventListener("click",e=>{if(e.target.matches("[data-add]")){$("#cartN").textContent=++n;e.target.textContent="Added ✓";setTimeout(()=>e.target.textContent="Add to cart",1200)}});
 
@@ -429,7 +445,7 @@ const getP=k=>k==='plus'?plusP():P[+k];
 async function ent(force){if(ENT.ok&&!force)return;const u=await user();if(!u){ENT.owned=new Set();ENT.plus=null;ENT.ok=false;return}if(window._cl!==u.id){window._cl=u.id;try{await sb.rpc('claim_my_orders')}catch(e){}}try{const{data}=await sb.rpc('my_entitlements');if(data){ENT.owned=new Set(data.owned||[]);ENT.plus=data.plus_until||null}}catch(e){}ENT.ok=true}
 async function notice(){NB.hidden=true;if(!plusOn()||sessionStorage.getItem('tv_nb'))return;await ent();if(!ENT.plus)return;const c=plus(),n=c.notice||5,d=Math.ceil((new Date(ENT.plus)-Date.now())/864e5),nm=c.name||'Tavelya Plus';let m='';if(d<=0)m='Your '+nm+' plan has expired. Renew to keep reading Plus books.';else if(d<=n)m='Your '+nm+' plan expires in '+d+' day'+(d===1?'':'s')+'.';if(!m)return;NB.innerHTML=esc(m)+' <a href="#checkout?plus=1">Renew now</a><button data-nbx="1" aria-label="Dismiss">&times;</button>';NB.hidden=false}
 function plusUI(){const c=plus(),on=plusOn();q('#plusNav').hidden=!on;const b=q('#plusBand');b.hidden=!on;if(on)b.innerHTML=`<div class="card2 row"><div><b>${esc(c.name||'Tavelya Plus')}</b><div class="sub">${esc(c.desc||'')} ${CUR}${(+c.price||0).toFixed(2)} for ${c.days||30} days.</div></div><a class="go" href="#checkout?plus=1">Join now</a></div>`;
-const rows=q('#rows'),pl=P.filter(p=>p[13]&&p[2]>0);if(on&&pl.length&&rows&&!q('#plusRow'))rows.insertAdjacentHTML('afterbegin',`<section class="row" id="plusRow"><div><h3>Read free with ${esc(c.name||'Tavelya Plus')}</h3></div><div class="rail">${pl.map(card).join('')}</div></section>`)}
+const rows=q('#rows'),pl=P.filter(p=>p[13]&&p[2]>0);if(on&&pl.length&&rows&&!q('#plusRow'))(q('#newRow')?q('#newRow').insertAdjacentHTML.bind(q('#newRow'),'afterend'):rows.insertAdjacentHTML.bind(rows,'afterbegin'))(`<section class="row" id="plusRow"><div><h3>Read free with ${esc(c.name||'Tavelya Plus')}</h3></div><div class="rail">${pl.slice(0,12).map(card).join('')}</div></section>`)}
 async function checkout(){const sp=new URLSearchParams(location.hash.split('?')[1]||''),isPlus=sp.get('plus')==='1',key=isPlus?'plus':sp.get('i'),p=getP(key);
 if(!p||(isPlus&&!plusOn())){CV.innerHTML='<div class="pv"><h1>Not available</h1><p><a href="#">Back to the store</a></p></div>';return}
 const u=await user();if(!u&&(isPlus||!(cfg().auto&&p[2]>0)))return toLogin(location.hash);if(u)await ent();const guest=!u;
